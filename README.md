@@ -193,6 +193,12 @@ cp heostui ~/bin/
 
 ## Dependencies
 
-- [Bubble Tea](https://github.com/charmbracelet/bubbletea) - TUI framework
-- [Lip Gloss](https://github.com/charmbracelet/lipgloss) - Terminal styling
-- [godbus](https://github.com/godbus/dbus) - D-Bus library for MPRIS
+- [Bubble Tea](https://github.com/charmbracelet/bubbletea) - TUI framework (MIT)
+- [Lip Gloss](https://github.com/charmbracelet/lipgloss) - Terminal styling (MIT)
+- [godbus](https://github.com/godbus/dbus) - D-Bus library for MPRIS (BSD-2-Clause)
+
+## License
+
+MIT License - see [LICENSE](LICENSE) file for details.
+
+Copyright (c) 2026 Jeremy Stashluk
