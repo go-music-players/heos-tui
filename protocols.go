@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"sync"
+
+	"github.com/stashluk/heostui/backend"
 )
 
 // Protocol represents a control interface that can be enabled/disabled
@@ -17,7 +19,7 @@ type Protocol interface {
 	Shutdown() error
 
 	// UpdateState notifies the protocol of playback state changes
-	UpdateState(media *NowPlayingMedia, state string) error
+	UpdateState(track *backend.TrackInfo, state backend.PlayState) error
 }
 
 // ProtocolManager manages multiple control protocols
@@ -74,12 +76,12 @@ func (pm *ProtocolManager) ShutdownAll() error {
 }
 
 // UpdateState updates all protocols with current playback state
-func (pm *ProtocolManager) UpdateState(media *NowPlayingMedia, state string) {
+func (pm *ProtocolManager) UpdateState(track *backend.TrackInfo, state backend.PlayState) {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
 	for _, p := range pm.protocols {
-		p.UpdateState(media, state) // Ignore errors for now
+		p.UpdateState(track, state) // Ignore errors for now
 	}
 }
 

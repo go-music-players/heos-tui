@@ -1,6 +1,8 @@
 package main
 
-// Service represents a music service running on HEOS
+import "github.com/stashluk/heostui/backend"
+
+// Service represents a music service running on a backend
 type Service interface {
 	// Name returns the display name of the service
 	Name() string
@@ -9,10 +11,10 @@ type Service interface {
 	SupportsFeature(feature ServiceFeature) bool
 
 	// ThumbsUp gives a thumbs up to the current track (if supported)
-	ThumbsUp(heos *HeosClient) error
+	ThumbsUp(b backend.MusicBackend) error
 
 	// ThumbsDown gives a thumbs down to the current track (if supported)
-	ThumbsDown(heos *HeosClient) error
+	ThumbsDown(b backend.MusicBackend) error
 }
 
 // ServiceFeature represents a feature that may or may not be supported by a service
@@ -51,29 +53,29 @@ func (s *GenericService) SupportsFeature(feature ServiceFeature) bool {
 }
 
 // ThumbsUp is not supported for generic services
-func (s *GenericService) ThumbsUp(heos *HeosClient) error {
+func (s *GenericService) ThumbsUp(b backend.MusicBackend) error {
 	return nil // No-op
 }
 
 // ThumbsDown is not supported for generic services
-func (s *GenericService) ThumbsDown(heos *HeosClient) error {
+func (s *GenericService) ThumbsDown(b backend.MusicBackend) error {
 	return nil // No-op
 }
 
 // DetectService attempts to detect the current service based on now playing info
-func DetectService(media *NowPlayingMedia) Service {
-	if media == nil {
+func DetectService(track *backend.TrackInfo) Service {
+	if track == nil {
 		return NewGenericService("Unknown")
 	}
 
-	// Check the service ID (sid) from the media info
+	// Check the service ID (sid) from the track info
 	// sid = 1 is Pandora
 	// We'll expand this as we test other services
 
 	// For now, we'll use a heuristic: if the type is "station", it's likely Pandora
-	if media.Type == "station" {
+	if track.Type == "station" {
 		return NewPandoraService()
 	}
 
-	return NewGenericService(media.Type)
+	return NewGenericService(track.Type)
 }

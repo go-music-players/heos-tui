@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/stashluk/heostui/backend"
+
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
@@ -20,7 +22,7 @@ const (
 
 // MPRISServer implements the MPRIS D-Bus interface
 type MPRISServer struct {
-	heos       *HeosClient
+	backend    backend.MusicBackend
 	conn       *dbus.Conn
 	props      *prop.Properties
 	mu         sync.RWMutex
@@ -30,14 +32,14 @@ type MPRISServer struct {
 }
 
 // NewMPRISServer creates a new MPRIS D-Bus server
-func NewMPRISServer(heos *HeosClient) (*MPRISServer, error) {
+func NewMPRISServer(b backend.MusicBackend) (*MPRISServer, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to session bus: %w", err)
 	}
 
 	m := &MPRISServer{
-		heos:       heos,
+		backend:    b,
 		conn:       conn,
 		canControl: true,
 		metadata:   make(map[string]dbus.Variant),
@@ -185,12 +187,12 @@ func (m *MPRISServer) Close() error {
 	return nil
 }
 
-// UpdateMetadata updates the metadata from HEOS
-func (m *MPRISServer) UpdateMetadata(media *NowPlayingMedia) {
+// UpdateMetadata updates the metadata from backend
+func (m *MPRISServer) UpdateMetadata(track *backend.TrackInfo) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if media == nil {
+	if track == nil {
 		m.metadata = make(map[string]dbus.Variant)
 		m.props.SetMust(mprisPlayerInterface, "Metadata", m.metadata)
 		return
@@ -198,29 +200,29 @@ func (m *MPRISServer) UpdateMetadata(media *NowPlayingMedia) {
 
 	m.metadata = map[string]dbus.Variant{
 		"mpris:trackid":  dbus.MakeVariant(dbus.ObjectPath("/org/mpris/MediaPlayer2/track/0")),
-		"xesam:title":    dbus.MakeVariant(media.Song),
-		"xesam:artist":   dbus.MakeVariant([]string{media.Artist}),
-		"xesam:album":    dbus.MakeVariant(media.Album),
-		"mpris:artUrl":   dbus.MakeVariant(media.ImageURL),
-		"xesam:comment":  dbus.MakeVariant([]string{media.Station}),
+		"xesam:title":    dbus.MakeVariant(track.Title),
+		"xesam:artist":   dbus.MakeVariant([]string{track.Artist}),
+		"xesam:album":    dbus.MakeVariant(track.Album),
+		"mpris:artUrl":   dbus.MakeVariant(track.ImageURL),
+		"xesam:comment":  dbus.MakeVariant([]string{track.Station}),
 	}
 
 	m.props.SetMust(mprisPlayerInterface, "Metadata", m.metadata)
 }
 
 // UpdatePlaybackStatus updates the playback status
-func (m *MPRISServer) UpdatePlaybackStatus(state string) {
+func (m *MPRISServer) UpdatePlaybackStatus(state backend.PlayState) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// Convert HEOS state to MPRIS state
+	// Convert backend state to MPRIS state
 	var mprisState string
 	switch state {
-	case "play":
+	case backend.StatePlaying:
 		mprisState = "Playing"
-	case "pause":
+	case backend.StatePaused:
 		mprisState = "Paused"
-	case "stop":
+	case backend.StateStopped:
 		mprisState = "Stopped"
 	default:
 		mprisState = "Stopped"
@@ -341,7 +343,7 @@ func (m *MPRISServer) Quit() *dbus.Error {
 
 // Next skips to the next track
 func (m *MPRISServer) Next() *dbus.Error {
-	if err := m.heos.Next(); err != nil {
+	if err := m.backend.Next(); err != nil {
 		return dbus.MakeFailedError(err)
 	}
 	return nil
@@ -349,7 +351,7 @@ func (m *MPRISServer) Next() *dbus.Error {
 
 // Previous goes to the previous track (support varies by service)
 func (m *MPRISServer) Previous() *dbus.Error {
-	if err := m.heos.Previous(); err != nil {
+	if err := m.backend.Previous(); err != nil {
 		return dbus.MakeFailedError(err)
 	}
 	return nil
@@ -357,7 +359,7 @@ func (m *MPRISServer) Previous() *dbus.Error {
 
 // Pause pauses playback
 func (m *MPRISServer) Pause() *dbus.Error {
-	if err := m.heos.Pause(); err != nil {
+	if err := m.backend.Pause(); err != nil {
 		return dbus.MakeFailedError(err)
 	}
 	return nil
@@ -370,11 +372,11 @@ func (m *MPRISServer) PlayPause() *dbus.Error {
 	m.mu.RUnlock()
 
 	if state == "Playing" {
-		if err := m.heos.Pause(); err != nil {
+		if err := m.backend.Pause(); err != nil {
 			return dbus.MakeFailedError(err)
 		}
 	} else {
-		if err := m.heos.Play(); err != nil {
+		if err := m.backend.Play(); err != nil {
 			return dbus.MakeFailedError(err)
 		}
 	}
@@ -383,7 +385,7 @@ func (m *MPRISServer) PlayPause() *dbus.Error {
 
 // Stop stops playback
 func (m *MPRISServer) Stop() *dbus.Error {
-	if err := m.heos.Stop(); err != nil {
+	if err := m.backend.Stop(); err != nil {
 		return dbus.MakeFailedError(err)
 	}
 	return nil
@@ -391,7 +393,7 @@ func (m *MPRISServer) Stop() *dbus.Error {
 
 // Play starts playback
 func (m *MPRISServer) Play() *dbus.Error {
-	if err := m.heos.Play(); err != nil {
+	if err := m.backend.Play(); err != nil {
 		return dbus.MakeFailedError(err)
 	}
 	return nil
@@ -432,11 +434,11 @@ func (m *MPRISServer) Shutdown() error {
 }
 
 // UpdateState updates MPRIS with current playback state
-func (m *MPRISServer) UpdateState(media *NowPlayingMedia, state string) error {
-	if media != nil {
-		m.UpdateMetadata(media)
+func (m *MPRISServer) UpdateState(track *backend.TrackInfo, state backend.PlayState) error {
+	if track != nil {
+		m.UpdateMetadata(track)
 	}
-	if state != "" {
+	if state != backend.StateUnknown {
 		m.UpdatePlaybackStatus(state)
 	}
 	return nil

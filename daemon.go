@@ -3,19 +3,21 @@ package main
 import (
 	"fmt"
 	"time"
+
+	"github.com/stashluk/heostui/backend"
 )
 
 // DaemonMode runs heostui as a background daemon
 type DaemonMode struct {
-	heos      *HeosClient
+	backend   backend.MusicBackend
 	protocols *ProtocolManager
 	service   Service
 }
 
 // NewDaemonMode creates a new daemon mode instance
-func NewDaemonMode(heos *HeosClient, protocols *ProtocolManager) *DaemonMode {
+func NewDaemonMode(b backend.MusicBackend, protocols *ProtocolManager) *DaemonMode {
 	return &DaemonMode{
-		heos:      heos,
+		backend:   b,
 		protocols: protocols,
 		service:   NewGenericService("Unknown"),
 	}
@@ -47,30 +49,30 @@ func (d *DaemonMode) Run() error {
 	return nil
 }
 
-// updateState polls HEOS and updates all protocols
+// updateState polls backend and updates all protocols
 func (d *DaemonMode) updateState() {
 	// Get now playing info
-	media, err := d.heos.GetNowPlaying()
+	track, err := d.backend.GetNowPlaying()
 	if err != nil {
 		return
 	}
 
 	// Get play state
-	state, err := d.heos.GetPlayState()
+	state, err := d.backend.GetPlayState()
 	if err != nil {
 		return
 	}
 
 	// Detect and update service
-	if media != nil {
-		newService := DetectService(media)
+	if track != nil {
+		newService := DetectService(track)
 		if newService.Name() != d.service.Name() {
 			d.service = newService
 		}
 	}
 
 	// Update all protocols
-	d.protocols.UpdateState(media, state)
+	d.protocols.UpdateState(track, state)
 }
 
 // Shutdown cleanly shuts down the daemon

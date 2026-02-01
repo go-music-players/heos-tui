@@ -2,7 +2,11 @@
 
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/stashluk/heostui/backend"
+)
 
 // NotificationService stub for non-Linux platforms
 type NotificationService struct{}
@@ -30,7 +34,7 @@ func (n *NotificationService) Shutdown() error {
 }
 
 // UpdateState is a no-op on non-Linux platforms
-func (n *NotificationService) UpdateState(media *NowPlayingMedia, state string) error {
+func (n *NotificationService) UpdateState(track *backend.TrackInfo, state backend.PlayState) error {
 	return nil
 }
 

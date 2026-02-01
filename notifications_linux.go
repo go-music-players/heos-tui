@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 
+	"github.com/stashluk/heostui/backend"
+
 	"github.com/godbus/dbus/v5"
 )
 
@@ -62,13 +64,13 @@ func (n *NotificationService) Shutdown() error {
 }
 
 // UpdateState shows a notification when the track changes
-func (n *NotificationService) UpdateState(media *NowPlayingMedia, state string) error {
-	if !n.enabled || media == nil {
+func (n *NotificationService) UpdateState(track *backend.TrackInfo, state backend.PlayState) error {
+	if !n.enabled || track == nil {
 		return nil
 	}
 
 	// Only notify on track changes
-	currentID := fmt.Sprintf("%s-%s-%s", media.Song, media.Artist, media.Album)
+	currentID := fmt.Sprintf("%s-%s-%s", track.Title, track.Artist, track.Album)
 	if currentID == n.lastSongID {
 		return nil
 	}
@@ -77,32 +79,32 @@ func (n *NotificationService) UpdateState(media *NowPlayingMedia, state string) 
 	n.lastSongID = currentID
 
 	// Don't notify if nothing is playing
-	if media.Song == "" && media.Artist == "" {
+	if track.Title == "" && track.Artist == "" {
 		return nil
 	}
 
 	// Show notification
-	return n.showNotification(media)
+	return n.showNotification(track)
 }
 
 // showNotification displays a desktop notification
-func (n *NotificationService) showNotification(media *NowPlayingMedia) error {
+func (n *NotificationService) showNotification(track *backend.TrackInfo) error {
 	obj := n.conn.Object(notificationsInterface, notificationsPath)
 
 	// Build notification body
 	var body string
-	if media.Artist != "" && media.Album != "" {
-		body = fmt.Sprintf("%s\n%s", media.Artist, media.Album)
-	} else if media.Artist != "" {
-		body = media.Artist
-	} else if media.Station != "" {
-		body = media.Station
+	if track.Artist != "" && track.Album != "" {
+		body = fmt.Sprintf("%s\n%s", track.Artist, track.Album)
+	} else if track.Artist != "" {
+		body = track.Artist
+	} else if track.Station != "" {
+		body = track.Station
 	} else {
 		body = "Now Playing"
 	}
 
 	// Notification summary (title)
-	summary := media.Song
+	summary := track.Title
 	if summary == "" {
 		summary = "Now Playing"
 	}

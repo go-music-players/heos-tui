@@ -1,6 +1,11 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/stashluk/heostui/backend"
+	"github.com/stashluk/heostui/backend/heos"
+)
 
 // PandoraService implements Pandora-specific features
 type PandoraService struct{}
@@ -33,17 +38,31 @@ func (s *PandoraService) SupportsFeature(feature ServiceFeature) bool {
 
 // ThumbsUp gives a thumbs up to the current song on Pandora
 // This uses HEOS preset station command with preset ID 11
-func (s *PandoraService) ThumbsUp(heos *HeosClient) error {
-	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=11", heos.playerID)
-	_, err := heos.sendCommand(cmd)
+// Note: This only works with HEOS backends
+func (s *PandoraService) ThumbsUp(b backend.MusicBackend) error {
+	// Type assert to HEOS backend (Pandora thumbs up/down are HEOS-specific)
+	heosBackend, ok := b.(*heos.Backend)
+	if !ok {
+		return fmt.Errorf("thumbs up is only supported with HEOS backend")
+	}
+
+	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=11", heosBackend.GetPlayerID())
+	_, err := heosBackend.SendCommand(cmd)
 	return err
 }
 
 // ThumbsDown gives a thumbs down to the current song on Pandora
 // This uses HEOS preset station command with preset ID 12
 // Note: This will skip the song and give it a thumbs down
-func (s *PandoraService) ThumbsDown(heos *HeosClient) error {
-	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=12", heos.playerID)
-	_, err := heos.sendCommand(cmd)
+// Note: This only works with HEOS backends
+func (s *PandoraService) ThumbsDown(b backend.MusicBackend) error {
+	// Type assert to HEOS backend (Pandora thumbs up/down are HEOS-specific)
+	heosBackend, ok := b.(*heos.Backend)
+	if !ok {
+		return fmt.Errorf("thumbs down is only supported with HEOS backend")
+	}
+
+	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=12", heosBackend.GetPlayerID())
+	_, err := heosBackend.SendCommand(cmd)
 	return err
 }

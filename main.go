@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stashluk/heostui/backend"
+	"github.com/stashluk/heostui/backend/heos"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -45,38 +48,38 @@ type Config struct {
 
 type tickMsg time.Time
 type updateMsg struct {
-	media *NowPlayingMedia
-	state string
+	track *backend.TrackInfo
+	state backend.PlayState
 	err   error
 }
 
 type model struct {
-	heos        *HeosClient
+	backend     backend.MusicBackend
 	protocols   *ProtocolManager
 	service     Service
-	nowPlaying  *NowPlayingMedia
-	playState   string
+	nowPlaying  *backend.TrackInfo
+	playState   backend.PlayState
 	lastUpdate  time.Time
 	err         error
 	statusMsg   string
 	quitting    bool
 }
 
-func initialModel(heos *HeosClient, protocols *ProtocolManager) model {
+func initialModel(b backend.MusicBackend, protocols *ProtocolManager) model {
 	return model{
-		heos:       heos,
+		backend:    b,
 		protocols:  protocols,
 		service:    NewGenericService("Unknown"),
-		statusMsg:  "Connecting to HEOS...",
+		statusMsg:  fmt.Sprintf("Connecting to %s...", b.Name()),
 		nowPlaying: nil,
-		playState:  "unknown",
+		playState:  backend.StateUnknown,
 	}
 }
 
 func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		tickCmd(),
-		updateInfo(m.heos),
+		updateInfo(m.backend),
 	)
 }
 
@@ -86,20 +89,20 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func updateInfo(heos *HeosClient) tea.Cmd {
+func updateInfo(b backend.MusicBackend) tea.Cmd {
 	return func() tea.Msg {
-		media, err := heos.GetNowPlaying()
+		track, err := b.GetNowPlaying()
 		if err != nil {
 			return updateMsg{err: err}
 		}
 
-		state, err := heos.GetPlayState()
+		state, err := b.GetPlayState()
 		if err != nil {
-			return updateMsg{media: media, err: err}
+			return updateMsg{track: track, err: err}
 		}
 
 		return updateMsg{
-			media: media,
+			track: track,
 			state: state,
 		}
 	}
@@ -115,15 +118,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.err = msg.err
 			m.statusMsg = fmt.Sprintf("Error: %v", msg.err)
 		} else {
-			m.nowPlaying = msg.media
+			m.nowPlaying = msg.track
 			m.playState = msg.state
 			m.lastUpdate = time.Now()
 			m.err = nil
 			m.statusMsg = ""
 
-			// Detect and update service based on now playing media
-			if msg.media != nil {
-				newService := DetectService(msg.media)
+			// Detect and update service based on now playing track
+			if msg.track != nil {
+				newService := DetectService(msg.track)
 				if newService.Name() != m.service.Name() {
 					m.service = newService
 					m.statusMsg = fmt.Sprintf("Service: %s", m.service.Name())
@@ -132,7 +135,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			// Update all protocols
 			if m.protocols != nil {
-				m.protocols.UpdateState(msg.media, msg.state)
+				m.protocols.UpdateState(msg.track, msg.state)
 			}
 		}
 		return m, nil
@@ -140,7 +143,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		return m, tea.Batch(
 			tickCmd(),
-			updateInfo(m.heos),
+			updateInfo(m.backend),
 		)
 	}
 
@@ -157,30 +160,30 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case " ", "p":
-		if m.playState == "play" {
-			err = m.heos.Pause()
+		if m.playState == backend.StatePlaying {
+			err = m.backend.Pause()
 			m.statusMsg = "Pausing..."
 		} else {
-			err = m.heos.Play()
+			err = m.backend.Play()
 			m.statusMsg = "Playing..."
 		}
-		cmd = updateInfo(m.heos)
+		cmd = updateInfo(m.backend)
 
 	case "n":
-		err = m.heos.Next()
+		err = m.backend.Next()
 		m.statusMsg = "Next track..."
 		cmd = tea.Tick(500*time.Millisecond, func(t time.Time) tea.Msg {
-			return updateInfo(m.heos)()
+			return updateInfo(m.backend)()
 		})
 
 	case "s":
-		err = m.heos.Stop()
+		err = m.backend.Stop()
 		m.statusMsg = "Stopped"
-		cmd = updateInfo(m.heos)
+		cmd = updateInfo(m.backend)
 
 	case "+", "=":
 		if m.service.SupportsFeature(FeatureThumbsUp) {
-			err = m.service.ThumbsUp(m.heos)
+			err = m.service.ThumbsUp(m.backend)
 			m.statusMsg = "Thumbs up!"
 		} else {
 			m.statusMsg = fmt.Sprintf("Thumbs up not supported by %s", m.service.Name())
@@ -188,23 +191,23 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case "-":
 		if m.service.SupportsFeature(FeatureThumbsDown) {
-			err = m.service.ThumbsDown(m.heos)
+			err = m.service.ThumbsDown(m.backend)
 			m.statusMsg = "Thumbs down!"
 		} else {
 			m.statusMsg = fmt.Sprintf("Thumbs down not supported by %s", m.service.Name())
 		}
 
 	case "up", "k":
-		err = m.heos.VolumeUp()
+		err = m.backend.VolumeUp()
 		m.statusMsg = "Volume up"
 
 	case "down", "j":
-		err = m.heos.VolumeDown()
+		err = m.backend.VolumeDown()
 		m.statusMsg = "Volume down"
 
 	case "r":
 		m.statusMsg = "Refreshing..."
-		cmd = updateInfo(m.heos)
+		cmd = updateInfo(m.backend)
 	}
 
 	if err != nil {
@@ -228,7 +231,7 @@ func (m model) View() string {
 		Foreground(lipgloss.Color("#00D9FF")).
 		Padding(0, 1)
 
-	s.WriteString(titleStyle.Render("♪ HeosTUI - HEOS Audio Control"))
+	s.WriteString(titleStyle.Render(fmt.Sprintf("♪ HeosTUI - %s Audio Control", m.backend.Name())))
 	s.WriteString("\n\n")
 
 	// Now Playing Info
@@ -240,12 +243,12 @@ func (m model) View() string {
 
 		info := fmt.Sprintf(
 			"Song:    %s\nArtist:  %s\nAlbum:   %s\nStation: %s\n\nService: %s\nState:   %s",
-			m.nowPlaying.Song,
+			m.nowPlaying.Title,
 			m.nowPlaying.Artist,
 			m.nowPlaying.Album,
 			m.nowPlaying.Station,
 			m.service.Name(),
-			strings.ToUpper(m.playState),
+			strings.ToUpper(string(m.playState)),
 		)
 
 		s.WriteString(infoStyle.Render(info))
@@ -291,7 +294,7 @@ func discoverHEOS() (*Config, error) {
 	fmt.Println("Trying to connect to 10.0.0.82...")
 
 	// Try to connect to get player info
-	client := NewHeosClient("10.0.0.82", defaultPort, "")
+	client := heos.NewBackend("10.0.0.82", defaultPort, "")
 
 	// Get players
 	players, err := client.GetPlayers()
@@ -305,19 +308,19 @@ func discoverHEOS() (*Config, error) {
 
 	// Use the first player found
 	player := players[0]
-	fmt.Printf("Found: %s (ID: %d) at %s\n", player.Name, player.PID, player.IP)
+	fmt.Printf("Found: %s (ID: %s) at %s\n", player.Name, player.ID, player.IP)
 
 	if len(players) > 1 {
 		fmt.Printf("Note: %d additional player(s) found. Use -player flag to specify a different player.\n", len(players)-1)
 		for i, p := range players[1:] {
-			fmt.Printf("  %d. %s (ID: %d) at %s\n", i+2, p.Name, p.PID, p.IP)
+			fmt.Printf("  %d. %s (ID: %s) at %s\n", i+2, p.Name, p.ID, p.IP)
 		}
 	}
 
 	return &Config{
 		HeosIP:   player.IP,
 		HeosPort: defaultPort,
-		PlayerID: fmt.Sprintf("%d", player.PID),
+		PlayerID: player.ID,
 	}, nil
 }
 
@@ -392,7 +395,10 @@ func main() {
 			fmt.Println("Please specify HEOS IP address with -ip flag")
 			os.Exit(1)
 		}
-		config = discovered
+		// Only update network settings, preserve other config flags
+		config.HeosIP = discovered.HeosIP
+		config.HeosPort = discovered.HeosPort
+		config.PlayerID = discovered.PlayerID
 	}
 
 	// Validate configuration
@@ -408,21 +414,24 @@ func main() {
 		fmt.Printf("Using player ID: %s\n", config.PlayerID)
 	}
 
-	// Create HEOS client
-	heos := NewHeosClient(config.HeosIP, config.HeosPort, config.PlayerID)
+	// Create HEOS backend
+	heosBackend := heos.NewBackend(config.HeosIP, config.HeosPort, config.PlayerID)
 
 	// If no player ID specified, try to get the first available player
 	if config.PlayerID == "" {
 		fmt.Println("Auto-detecting player ID...")
-		players, err := heos.GetPlayers()
+		players, err := heosBackend.GetPlayers()
 		if err == nil && len(players) > 0 {
-			config.PlayerID = fmt.Sprintf("%d", players[0].PID)
-			heos.playerID = config.PlayerID
+			config.PlayerID = players[0].ID
+			heosBackend.SetPlayerID(config.PlayerID)
 			fmt.Printf("Using player: %s (ID: %s)\n", players[0].Name, config.PlayerID)
 		} else {
 			fmt.Println("Warning: Could not auto-detect player ID")
 		}
 	}
+
+	// Use the backend interface
+	var musicBackend backend.MusicBackend = heosBackend
 
 	// Create protocol manager
 	protocols := NewProtocolManager()
@@ -433,7 +442,7 @@ func main() {
 
 	// MPRIS (enabled by default on Linux)
 	if config.EnableMPRIS {
-		mpris, err := NewMPRISServer(heos)
+		mpris, err := NewMPRISServer(musicBackend)
 		if err != nil {
 			// MPRIS not available (non-Linux platforms or D-Bus issues)
 			fmt.Printf("Note: %v\n", err)
@@ -473,14 +482,14 @@ func main() {
 
 	// Run in daemon mode or TUI mode
 	if config.DaemonMode {
-		daemon := NewDaemonMode(heos, protocols)
+		daemon := NewDaemonMode(musicBackend, protocols)
 		if err := daemon.Run(); err != nil {
 			fmt.Printf("Error running daemon: %v\n", err)
 			os.Exit(1)
 		}
 	} else {
 		// Run TUI
-		p := tea.NewProgram(initialModel(heos, protocols))
+		p := tea.NewProgram(initialModel(musicBackend, protocols))
 		if _, err := p.Run(); err != nil {
 			fmt.Printf("Error running program: %v\n", err)
 			os.Exit(1)
