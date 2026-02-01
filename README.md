@@ -14,6 +14,7 @@ Control music playback on your HEOS device through a keyboard-driven TUI interfa
 - [Compatibility](#compatibility)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Daemon Mode](#daemon-mode)
 - [Controls](#controls)
 - [MPRIS Integration](#mpris-integration)
 - [Architecture](#architecture)
@@ -104,6 +105,7 @@ heostui -ip 10.0.0.82 -port 1255
   -i, -ip <address>   HEOS device IP address
   -p, -port <port>    HEOS port (default: 1255)
   -player <id>        HEOS player ID (auto-detected if not specified)
+  --daemon            Run as background daemon (MPRIS only, no TUI)
 ```
 
 ### Examples
@@ -129,6 +131,83 @@ If you don't know your HEOS device's IP address:
 1. Use the auto-discovery feature: `heostui -d`
 2. Check your router's DHCP client list
 3. Use the HEOS app on your phone (Settings → My Devices)
+
+## Daemon Mode
+
+HeosTUI can run as a background daemon, providing MPRIS integration without displaying the TUI interface. This is useful for:
+
+- **Always-on media controls** - Desktop panel controls work even when TUI is closed
+- **Background operation** - Control playback via keyboard shortcuts only
+- **Systemd integration** - Auto-start on login
+- **Minimal resource usage** - No terminal or UI overhead
+
+### Running in Daemon Mode
+
+```bash
+# Run as daemon with specific IP
+heostui --daemon -ip 10.0.0.82
+
+# Run as daemon with auto-discovery
+heostui --daemon --discover
+```
+
+The daemon will register the MPRIS interface and poll for playback state updates every 5 seconds. Press Ctrl+C to stop.
+
+### Systemd Service (Auto-start)
+
+To run HeosTUI automatically on login:
+
+1. **Install the service file:**
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cp systemd/heostui.service ~/.config/systemd/user/
+   ```
+
+2. **Edit the service file** to set your HEOS IP address:
+   ```bash
+   nano ~/.config/systemd/user/heostui.service
+   # Update the ExecStart line with your IP address
+   ```
+
+3. **Enable and start:**
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now heostui
+   ```
+
+4. **Check status:**
+   ```bash
+   systemctl --user status heostui
+   journalctl --user -u heostui -f
+   ```
+
+See [systemd/README.md](systemd/README.md) for detailed installation instructions and troubleshooting.
+
+### Alternative: tmux/screen
+
+For persistent sessions without systemd:
+
+**Using tmux:**
+```bash
+# Start detached session
+tmux new-session -d -s heostui 'heostui -ip 10.0.0.82'
+
+# Attach to view TUI
+tmux attach -t heostui
+
+# Detach: Ctrl+B, then D
+```
+
+**Using screen:**
+```bash
+# Start detached session
+screen -dmS heostui heostui -ip 10.0.0.82
+
+# Attach to view TUI
+screen -r heostui
+
+# Detach: Ctrl+A, then D
+```
 
 ## Controls
 

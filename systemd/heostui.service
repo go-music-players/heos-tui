@@ -1,0 +1,22 @@
+[Unit]
+Description=HeosTUI MPRIS Daemon
+Documentation=https://github.com/stashluk/heostui
+After=network.target sound.target
+
+[Service]
+Type=simple
+# Update the ExecStart path and IP address for your setup:
+# - Replace /usr/local/bin/heostui with the actual path to heostui binary
+# - Replace 10.0.0.82 with your HEOS device IP address
+# - Or use --discover for auto-discovery
+ExecStart=/usr/local/bin/heostui --daemon -ip 10.0.0.82
+Restart=on-failure
+RestartSec=5
+
+# Security hardening (optional)
+# ProtectSystem=strict
+# ProtectHome=read-only
+# NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

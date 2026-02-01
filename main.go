@@ -22,6 +22,7 @@ type Config struct {
 	HeosPort   string
 	PlayerID   string
 	Discover   bool
+	DaemonMode bool
 }
 
 type tickMsg time.Time
@@ -317,6 +318,7 @@ func parseFlags() *Config {
 	flag.StringVar(&config.PlayerID, "player", "", "HEOS player ID")
 	flag.BoolVar(&config.Discover, "discover", false, "Auto-discover HEOS devices")
 	flag.BoolVar(&config.Discover, "d", false, "Auto-discover HEOS devices (shorthand)")
+	flag.BoolVar(&config.DaemonMode, "daemon", false, "Run as background daemon (MPRIS only, no TUI)")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "HeosTUI - HEOS Audio Controller\n\n")
@@ -328,10 +330,64 @@ func parseFlags() *Config {
 		fmt.Fprintf(os.Stderr, "  %s -ip 10.0.0.82\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s -ip 10.0.0.82 -player 1227816145\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s --discover\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "  %s --daemon -ip 10.0.0.82    # Run as background daemon\n", os.Args[0])
 	}
 
 	flag.Parse()
 	return config
+}
+
+// runDaemon runs in background daemon mode (MPRIS only, no TUI)
+func runDaemon(heos *HeosClient, mpris *MPRISServer) {
+	fmt.Println("Running in daemon mode (MPRIS only)")
+	fmt.Println("Press Ctrl+C to stop")
+
+	// Poll for updates periodically
+	ticker := time.NewTicker(refreshRate)
+	defer ticker.Stop()
+
+	var currentService Service = NewGenericService("Unknown")
+
+	// Initial update
+	updateDaemonState(heos, mpris, &currentService)
+
+	// Keep polling
+	for range ticker.C {
+		updateDaemonState(heos, mpris, &currentService)
+	}
+}
+
+// updateDaemonState updates MPRIS with current playback state
+func updateDaemonState(heos *HeosClient, mpris *MPRISServer, currentService *Service) {
+	// Get now playing info
+	media, err := heos.GetNowPlaying()
+	if err != nil {
+		return
+	}
+
+	// Get play state
+	state, err := heos.GetPlayState()
+	if err != nil {
+		return
+	}
+
+	// Detect and update service
+	if media != nil {
+		newService := DetectService(media)
+		if newService.Name() != (*currentService).Name() {
+			*currentService = newService
+		}
+	}
+
+	// Update MPRIS
+	if mpris != nil {
+		if media != nil {
+			mpris.UpdateMetadata(media)
+		}
+		if state != "" {
+			mpris.UpdatePlaybackStatus(state)
+		}
+	}
 }
 
 func main() {
@@ -381,6 +437,11 @@ func main() {
 	// Create MPRIS server
 	mpris, err := NewMPRISServer(heos)
 	if err != nil {
+		if config.DaemonMode {
+			fmt.Printf("Error: Failed to create MPRIS server: %v\n", err)
+			fmt.Println("Daemon mode requires MPRIS support")
+			os.Exit(1)
+		}
 		fmt.Printf("Warning: Failed to create MPRIS server: %v\n", err)
 		fmt.Println("Continuing without MPRIS support...")
 		mpris = nil
@@ -389,10 +450,15 @@ func main() {
 		fmt.Println("MPRIS D-Bus interface registered as org.mpris.MediaPlayer2.heostui")
 	}
 
-	// Run TUI
-	p := tea.NewProgram(initialModel(heos, mpris))
-	if _, err := p.Run(); err != nil {
-		fmt.Printf("Error running program: %v\n", err)
-		os.Exit(1)
+	// Run in daemon mode or TUI mode
+	if config.DaemonMode {
+		runDaemon(heos, mpris)
+	} else {
+		// Run TUI
+		p := tea.NewProgram(initialModel(heos, mpris))
+		if _, err := p.Run(); err != nil {
+			fmt.Printf("Error running program: %v\n", err)
+			os.Exit(1)
+		}
 	}
 }
