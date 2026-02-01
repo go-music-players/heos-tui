@@ -11,6 +11,13 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// Version information (set by goreleaser)
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
 const (
 	defaultPort    = "1255"
 	refreshRate    = 5 * time.Second
@@ -322,6 +329,10 @@ func parseFlags() *Config {
 		MQTTBroker:     "tcp://localhost:1883",
 	}
 
+	// Version flag
+	showVersion := flag.Bool("version", false, "Show version information")
+	flag.BoolVar(showVersion, "v", false, "Show version information (shorthand)")
+
 	// Connection flags
 	flag.StringVar(&config.HeosIP, "ip", "", "HEOS device IP address")
 	flag.StringVar(&config.HeosIP, "i", "", "HEOS device IP address (shorthand)")
@@ -357,6 +368,15 @@ func parseFlags() *Config {
 	}
 
 	flag.Parse()
+
+	// Handle version flag
+	if *showVersion {
+		fmt.Printf("heostui version %s\n", version)
+		fmt.Printf("  commit: %s\n", commit)
+		fmt.Printf("  built:  %s\n", date)
+		os.Exit(0)
+	}
+
 	return config
 }
 

@@ -1,0 +1,182 @@
+# GoReleaser configuration for HeosTUI
+# https://goreleaser.com
+
+version: 2
+
+before:
+  hooks:
+    # Ensure dependencies are up to date
+    - go mod tidy
+    - go mod download
+
+builds:
+  - id: heostui
+    main: .
+    binary: heostui
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+      - -X main.commit={{.Commit}}
+      - -X main.date={{.Date}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+      - arm
+    goarm:
+      - "7"
+    ignore:
+      # Windows ARM is not commonly used
+      - goos: windows
+        goarch: arm
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: heostui
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else }}{{ .Arch }}{{ end }}
+      {{- if .Arm }}v{{ .Arm }}{{ end }}
+    files:
+      - README.md
+      - LICENSE
+      - systemd/*
+      - docs/*
+
+checksum:
+  name_template: 'checksums.txt'
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+      - 'merge conflict'
+      - Merge pull request
+      - Merge remote-tracking branch
+      - Merge branch
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: 'Bug fixes'
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: 'Performance improvements'
+      regexp: '^.*?perf(\([[:word:]]+\))??!?:.+$'
+      order: 2
+    - title: 'Refactors'
+      regexp: '^.*?refactor(\([[:word:]]+\))??!?:.+$'
+      order: 3
+    - title: 'Documentation updates'
+      regexp: '^.*?docs?(\([[:word:]]+\))??!?:.+$'
+      order: 4
+    - title: Others
+      order: 999
+
+release:
+  github:
+    owner: stashluk
+    name: heostui
+  draft: false
+  prerelease: auto
+  mode: replace
+  header: |
+    ## HeosTUI {{ .Tag }} ({{ .Date }})
+
+    **Cross-platform HEOS audio controller for your terminal**
+
+    ### Platform Support
+    - ✅ Linux (with MPRIS + Notifications)
+    - ✅ macOS (TUI only)
+    - ✅ Windows (TUI only)
+
+    ### Installation
+
+    #### Linux
+    ```bash
+    # Download and extract
+    wget https://github.com/stashluk/heostui/releases/download/{{ .Tag }}/heostui_{{ .Version }}_Linux_x86_64.tar.gz
+    tar -xzf heostui_{{ .Version }}_Linux_x86_64.tar.gz
+    sudo install -m 755 heostui /usr/local/bin/
+
+    # Or use the installer from source
+    git clone https://github.com/stashluk/heostui
+    cd heostui
+    go run cmd/installer/main.go
+    ```
+
+    #### macOS
+    ```bash
+    # Intel Mac
+    wget https://github.com/stashluk/heostui/releases/download/{{ .Tag }}/heostui_{{ .Version }}_Darwin_x86_64.tar.gz
+    tar -xzf heostui_{{ .Version }}_Darwin_x86_64.tar.gz
+    sudo mv heostui /usr/local/bin/
+
+    # Apple Silicon
+    wget https://github.com/stashluk/heostui/releases/download/{{ .Tag }}/heostui_{{ .Version }}_Darwin_arm64.tar.gz
+    tar -xzf heostui_{{ .Version }}_Darwin_arm64.tar.gz
+    sudo mv heostui /usr/local/bin/
+    ```
+
+    #### Windows
+    Download the `.zip` file for your architecture, extract it, and add the `heostui.exe` to your PATH.
+
+    ### Quick Start
+    ```bash
+    heostui --discover            # Auto-discover HEOS devices
+    heostui -ip 192.168.1.100     # Connect to specific IP
+    ```
+
+  footer: |
+    ### Full Changelog
+    **Full Changelog**: https://github.com/stashluk/heostui/compare/{{ .PreviousTag }}...{{ .Tag }}
+
+    ### Documentation
+    - [README](https://github.com/stashluk/heostui/blob/main/README.md)
+    - [Architecture Analysis](https://github.com/stashluk/heostui/blob/main/docs/ARCHITECTURE_ANALYSIS.md)
+    - [Control Protocols](https://github.com/stashluk/heostui/blob/main/docs/CONTROL_PROTOCOLS.md)
+
+    ---
+    **Download the appropriate binary for your platform above** ⬆️
+
+# Homebrew tap (optional - for future use)
+# brews:
+#   - name: heostui
+#     repository:
+#       owner: stashluk
+#       name: homebrew-tap
+#     homepage: https://github.com/stashluk/heostui
+#     description: "Cross-platform HEOS audio controller for your terminal"
+#     license: MIT
+#     install: |
+#       bin.install "heostui"
+#     test: |
+#       system "#{bin}/heostui", "--version"
+
+# Snapcraft (optional - for Ubuntu/snap users)
+# snapcrafts:
+#   - name: heostui
+#     summary: Cross-platform HEOS audio controller
+#     description: |
+#       Control music playback on your HEOS device through a keyboard-driven TUI
+#       interface with MPRIS integration for desktop environments.
+#     grade: stable
+#     confinement: strict
+#     license: MIT

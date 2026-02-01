@@ -69,7 +69,37 @@ Other HEOS music services should work but have not been tested yet.
 
 ## Installation
 
-### Quick Install (Recommended) - Cross-Platform
+### Pre-built Binaries (Easiest)
+
+Download the latest release for your platform from the [releases page](https://github.com/stashluk/heostui/releases/latest).
+
+**Linux:**
+```bash
+# Download and extract (replace VERSION and ARCH as needed)
+wget https://github.com/stashluk/heostui/releases/download/v1.0.0/heostui_1.0.0_Linux_x86_64.tar.gz
+tar -xzf heostui_1.0.0_Linux_x86_64.tar.gz
+sudo install -m 755 heostui /usr/local/bin/
+```
+
+**macOS:**
+```bash
+# Intel Mac
+wget https://github.com/stashluk/heostui/releases/download/v1.0.0/heostui_1.0.0_Darwin_x86_64.tar.gz
+tar -xzf heostui_1.0.0_Darwin_x86_64.tar.gz
+sudo mv heostui /usr/local/bin/
+
+# Apple Silicon (M1/M2)
+wget https://github.com/stashluk/heostui/releases/download/v1.0.0/heostui_1.0.0_Darwin_arm64.tar.gz
+tar -xzf heostui_1.0.0_Darwin_arm64.tar.gz
+sudo mv heostui /usr/local/bin/
+```
+
+**Windows:**
+1. Download the `.zip` file for your architecture from [releases](https://github.com/stashluk/heostui/releases/latest)
+2. Extract the archive
+3. Add `heostui.exe` to your PATH
+
+### From Source - Interactive Installer (Recommended)
 
 **Interactive installer (Linux, macOS, Windows):**
 ```bash

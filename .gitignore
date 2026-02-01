@@ -1,5 +1,6 @@
 # Binaries
 heostui
+heostui-*
 
 # Go build artifacts
 *.exe
@@ -7,6 +8,9 @@ heostui
 *.dll
 *.so
 *.dylib
+
+# GoReleaser
+dist/
 
 # Test binary, built with `go test -c`
 *.test
