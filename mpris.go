@@ -409,3 +409,33 @@ func (m *MPRISServer) SetPosition(trackID dbus.ObjectPath, position int64) *dbus
 func (m *MPRISServer) OpenUri(uri string) *dbus.Error {
 	return dbus.MakeFailedError(fmt.Errorf("open uri not supported"))
 }
+
+// --- Protocol Interface Implementation ---
+
+// Name returns the protocol name
+func (m *MPRISServer) Name() string {
+	return "MPRIS"
+}
+
+// Start initializes the MPRIS protocol (already done in NewMPRISServer)
+func (m *MPRISServer) Start() error {
+	// MPRIS is started during construction in NewMPRISServer
+	// This is a no-op to satisfy the Protocol interface
+	return nil
+}
+
+// Shutdown cleanly shuts down the MPRIS protocol
+func (m *MPRISServer) Shutdown() error {
+	return m.Close()
+}
+
+// UpdateState updates MPRIS with current playback state
+func (m *MPRISServer) UpdateState(media *NowPlayingMedia, state string) error {
+	if media != nil {
+		m.UpdateMetadata(media)
+	}
+	if state != "" {
+		m.UpdatePlaybackStatus(state)
+	}
+	return nil
+}

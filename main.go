@@ -18,11 +18,22 @@ const (
 
 // Config holds the application configuration
 type Config struct {
-	HeosIP     string
-	HeosPort   string
-	PlayerID   string
-	Discover   bool
+	// Connection settings
+	HeosIP   string
+	HeosPort string
+	PlayerID string
+	Discover bool
+
+	// Operation mode
 	DaemonMode bool
+
+	// Protocol settings
+	EnableMPRIS         bool
+	EnableNotifications bool
+	EnableHTTPAPI       bool
+	HTTPAPIPort         int
+	EnableMQTT          bool
+	MQTTBroker          string
 }
 
 type tickMsg time.Time
@@ -34,7 +45,7 @@ type updateMsg struct {
 
 type model struct {
 	heos        *HeosClient
-	mpris       *MPRISServer
+	protocols   *ProtocolManager
 	service     Service
 	nowPlaying  *NowPlayingMedia
 	playState   string
@@ -44,10 +55,10 @@ type model struct {
 	quitting    bool
 }
 
-func initialModel(heos *HeosClient, mpris *MPRISServer) model {
+func initialModel(heos *HeosClient, protocols *ProtocolManager) model {
 	return model{
 		heos:       heos,
-		mpris:      mpris,
+		protocols:  protocols,
 		service:    NewGenericService("Unknown"),
 		statusMsg:  "Connecting to HEOS...",
 		nowPlaying: nil,
@@ -112,14 +123,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 
-			// Update MPRIS
-			if m.mpris != nil {
-				if msg.media != nil {
-					m.mpris.UpdateMetadata(msg.media)
-				}
-				if msg.state != "" {
-					m.mpris.UpdatePlaybackStatus(msg.state)
-				}
+			// Update all protocols
+			if m.protocols != nil {
+				m.protocols.UpdateState(msg.media, msg.state)
 			}
 		}
 		return m, nil
@@ -309,8 +315,14 @@ func discoverHEOS() (*Config, error) {
 }
 
 func parseFlags() *Config {
-	config := &Config{}
+	config := &Config{
+		// Enable MPRIS by default
+		EnableMPRIS:    true,
+		HTTPAPIPort:    8080,
+		MQTTBroker:     "tcp://localhost:1883",
+	}
 
+	// Connection flags
 	flag.StringVar(&config.HeosIP, "ip", "", "HEOS device IP address")
 	flag.StringVar(&config.HeosIP, "i", "", "HEOS device IP address (shorthand)")
 	flag.StringVar(&config.HeosPort, "port", defaultPort, "HEOS port")
@@ -318,7 +330,17 @@ func parseFlags() *Config {
 	flag.StringVar(&config.PlayerID, "player", "", "HEOS player ID")
 	flag.BoolVar(&config.Discover, "discover", false, "Auto-discover HEOS devices")
 	flag.BoolVar(&config.Discover, "d", false, "Auto-discover HEOS devices (shorthand)")
-	flag.BoolVar(&config.DaemonMode, "daemon", false, "Run as background daemon (MPRIS only, no TUI)")
+
+	// Operation mode
+	flag.BoolVar(&config.DaemonMode, "daemon", false, "Run as background daemon (no TUI)")
+
+	// Protocol flags
+	flag.BoolVar(&config.EnableMPRIS, "mpris", true, "Enable MPRIS D-Bus interface (default: true)")
+	flag.BoolVar(&config.EnableNotifications, "notifications", false, "Enable desktop notifications")
+	flag.BoolVar(&config.EnableHTTPAPI, "api", false, "Enable REST HTTP API")
+	flag.IntVar(&config.HTTPAPIPort, "api-port", 8080, "HTTP API port")
+	flag.BoolVar(&config.EnableMQTT, "mqtt", false, "Enable MQTT bridge")
+	flag.StringVar(&config.MQTTBroker, "mqtt-broker", "tcp://localhost:1883", "MQTT broker URL")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "HeosTUI - HEOS Audio Controller\n\n")
@@ -335,59 +357,6 @@ func parseFlags() *Config {
 
 	flag.Parse()
 	return config
-}
-
-// runDaemon runs in background daemon mode (MPRIS only, no TUI)
-func runDaemon(heos *HeosClient, mpris *MPRISServer) {
-	fmt.Println("Running in daemon mode (MPRIS only)")
-	fmt.Println("Press Ctrl+C to stop")
-
-	// Poll for updates periodically
-	ticker := time.NewTicker(refreshRate)
-	defer ticker.Stop()
-
-	var currentService Service = NewGenericService("Unknown")
-
-	// Initial update
-	updateDaemonState(heos, mpris, &currentService)
-
-	// Keep polling
-	for range ticker.C {
-		updateDaemonState(heos, mpris, &currentService)
-	}
-}
-
-// updateDaemonState updates MPRIS with current playback state
-func updateDaemonState(heos *HeosClient, mpris *MPRISServer, currentService *Service) {
-	// Get now playing info
-	media, err := heos.GetNowPlaying()
-	if err != nil {
-		return
-	}
-
-	// Get play state
-	state, err := heos.GetPlayState()
-	if err != nil {
-		return
-	}
-
-	// Detect and update service
-	if media != nil {
-		newService := DetectService(media)
-		if newService.Name() != (*currentService).Name() {
-			*currentService = newService
-		}
-	}
-
-	// Update MPRIS
-	if mpris != nil {
-		if media != nil {
-			mpris.UpdateMetadata(media)
-		}
-		if state != "" {
-			mpris.UpdatePlaybackStatus(state)
-		}
-	}
 }
 
 func main() {
@@ -434,28 +403,51 @@ func main() {
 		}
 	}
 
-	// Create MPRIS server
-	mpris, err := NewMPRISServer(heos)
-	if err != nil {
-		if config.DaemonMode {
-			fmt.Printf("Error: Failed to create MPRIS server: %v\n", err)
-			fmt.Println("Daemon mode requires MPRIS support")
-			os.Exit(1)
+	// Create protocol manager
+	protocols := NewProtocolManager()
+	defer protocols.ShutdownAll()
+
+	// Register enabled protocols
+	var hasProtocols bool
+
+	// MPRIS (enabled by default)
+	if config.EnableMPRIS {
+		mpris, err := NewMPRISServer(heos)
+		if err != nil {
+			if config.DaemonMode {
+				fmt.Printf("Error: Failed to create MPRIS server: %v\n", err)
+				fmt.Println("Daemon mode requires at least one protocol")
+				os.Exit(1)
+			}
+			fmt.Printf("Warning: Failed to create MPRIS server: %v\n", err)
+		} else {
+			protocols.Register(mpris)
+			fmt.Println("MPRIS D-Bus interface registered")
+			hasProtocols = true
 		}
-		fmt.Printf("Warning: Failed to create MPRIS server: %v\n", err)
-		fmt.Println("Continuing without MPRIS support...")
-		mpris = nil
-	} else {
-		defer mpris.Close()
-		fmt.Println("MPRIS D-Bus interface registered as org.mpris.MediaPlayer2.heostui")
+	}
+
+	// TODO: Register other protocols here
+	// - Notifications
+	// - HTTP API
+	// - MQTT
+
+	// Check if daemon mode has at least one protocol
+	if config.DaemonMode && !hasProtocols {
+		fmt.Println("Error: Daemon mode requires at least one protocol to be enabled")
+		os.Exit(1)
 	}
 
 	// Run in daemon mode or TUI mode
 	if config.DaemonMode {
-		runDaemon(heos, mpris)
+		daemon := NewDaemonMode(heos, protocols)
+		if err := daemon.Run(); err != nil {
+			fmt.Printf("Error running daemon: %v\n", err)
+			os.Exit(1)
+		}
 	} else {
 		// Run TUI
-		p := tea.NewProgram(initialModel(heos, mpris))
+		p := tea.NewProgram(initialModel(heos, protocols))
 		if _, err := p.Run(); err != nil {
 			fmt.Printf("Error running program: %v\n", err)
 			os.Exit(1)
