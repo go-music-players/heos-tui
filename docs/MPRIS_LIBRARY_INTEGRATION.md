@@ -7,7 +7,7 @@ Successfully extracted HeosTUI's MPRIS implementation into a standalone, reusabl
 ## Library Details
 
 ### Location
-- **Repository**: `github.com/go-music/mpris` (local: `~/go-music-libs/mpris/`)
+- **Repository**: `github.com/go-music-players/mpris` (local: `~/go-music-libs/mpris/`)
 - **Status**: Fully functional, tested with HeosTUI
 - **Documentation**: Comprehensive README with examples
 
@@ -55,7 +55,7 @@ Successfully extracted HeosTUI's MPRIS implementation into a standalone, reusabl
    - Changed `NewMPRISServer()` to `NewMPRISProtocol()`
 
 2. **go.mod** (2 lines added)
-   - Added `github.com/go-music/mpris v0.0.0` dependency
+   - Added `github.com/go-music-players/mpris v0.0.0` dependency
    - Added `replace` directive for local development
 
 ## Code Metrics
@@ -168,7 +168,7 @@ Music players only implement `mpris.Player` interface (12 methods), library hand
 ### Simple Usage
 
 ```go
-import "github.com/go-music/mpris"
+import "github.com/go-music-players/mpris"
 
 // Your player implements mpris.Player interface
 type MyPlayer struct{}

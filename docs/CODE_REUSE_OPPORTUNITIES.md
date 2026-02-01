@@ -563,7 +563,7 @@ fmt.Println(nowPlaying.View())
 **Complexity:** Medium
 
 **Steps:**
-1. Create `github.com/go-music/mpris` repository
+1. Create `github.com/go-music-players/mpris` repository
 2. Extract HeosTUI's `mpris_linux.go` code
 3. Design `MediaPlayer` interface
 4. Add tests with mock player
@@ -584,7 +584,7 @@ fmt.Println(nowPlaying.View())
 **Complexity:** Low
 
 **Steps:**
-1. Create `github.com/go-music/notifications` repository
+1. Create `github.com/go-music-players/notifications` repository
 2. Extract notification code
 3. Add cross-platform support (Linux/macOS/Windows)
 4. Add image/icon support
@@ -603,7 +603,7 @@ fmt.Println(nowPlaying.View())
 **Complexity:** High
 
 **Steps:**
-1. Create `github.com/go-music/backend` repository
+1. Create `github.com/go-music-players/backend` repository
 2. Extract HeosTUI's `backend/interface.go`
 3. Create adapter packages:
    - `backend/heos`
@@ -647,7 +647,7 @@ fmt.Println(nowPlaying.View())
 ### Proposed GitHub Organization: `go-music`
 
 ```
-github.com/go-music/
+github.com/go-music-players/
   mpris/              # MPRIS D-Bus library
   notifications/      # Desktop notifications
   backend/            # Backend interface + adapters
@@ -691,7 +691,7 @@ type MPRISServer struct {
 **After:**
 ```go
 // HeosTUI mpris_linux.go (~50 lines)
-import "github.com/go-music/mpris"
+import "github.com/go-music-players/mpris"
 
 func NewMPRISServer(b backend.MusicBackend) (*mpris.Server, error) {
     return mpris.NewServer("heostui", b)
@@ -716,7 +716,7 @@ type NotificationService struct {
 **After:**
 ```go
 // HeosTUI notifications_linux.go (~15 lines)
-import "github.com/go-music/notifications"
+import "github.com/go-music-players/notifications"
 
 type NotificationService struct {
     notifier *notifications.Notifier
@@ -746,8 +746,8 @@ func (n *NotificationService) UpdateState(track *backend.TrackInfo, state backen
 **After:**
 ```go
 // Just import it
-import "github.com/go-music/backend"
-import "github.com/go-music/backend/heos"
+import "github.com/go-music-players/backend"
+import "github.com/go-music-players/backend/heos"
 
 // All backend code is shared
 var musicBackend backend.Backend = heos.NewBackend(...)
@@ -937,16 +937,16 @@ var musicBackend backend.Backend = heos.NewBackend(...)
 ### Recommended Action Plan
 
 **Phase 1 (Now):** Extract MPRIS library
-- Create `github.com/go-music/mpris`
+- Create `github.com/go-music-players/mpris`
 - Update HeosTUI to use it
 - Document and publish
 
 **Phase 2 (Next month):** Extract notifications
-- Create `github.com/go-music/notifications`
+- Create `github.com/go-music-players/notifications`
 - Add cross-platform support
 
 **Phase 3 (2-3 months):** Backend interface
-- Create `github.com/go-music/backend`
+- Create `github.com/go-music-players/backend`
 - Add multiple adapters
 - Enable backend swapping
 
@@ -959,7 +959,7 @@ var musicBackend backend.Backend = heos.NewBackend(...)
 To proceed with Phase 1 (MPRIS extraction):
 
 1. **Create organization:** `github.com/go-music`
-2. **Create repository:** `github.com/go-music/mpris`
+2. **Create repository:** `github.com/go-music-players/mpris`
 3. **Extract code** from HeosTUI's mpris_linux.go
 4. **Design interface** based on common needs
 5. **Add tests** with mock player

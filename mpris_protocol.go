@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/go-music/mpris"
+	"github.com/go-music-players/mpris"
 	"github.com/stashluk/heostui/backend"
 )
 

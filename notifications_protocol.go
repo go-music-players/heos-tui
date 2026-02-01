@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/go-music/notifications"
+	"github.com/go-music-players/notifications"
 	"github.com/stashluk/heostui/backend"
 )
 
