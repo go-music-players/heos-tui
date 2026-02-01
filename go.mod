@@ -7,8 +7,8 @@ toolchain go1.24.12
 require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
-	github.com/go-music-players/mpris v0.0.0
-	github.com/go-music-players/notifications v0.0.0
+	github.com/go-music-players/mpris v0.1.0
+	github.com/go-music-players/notifications v0.1.0
 )
 
 require (
@@ -31,7 +31,3 @@ require (
 	golang.org/x/sys v0.36.0 // indirect
 	golang.org/x/text v0.3.8 // indirect
 )
-
-replace github.com/go-music-players/mpris => /home/jeremy/go-music-libs/mpris
-
-replace github.com/go-music-players/notifications => /home/jeremy/go-music-libs/notifications
