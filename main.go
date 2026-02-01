@@ -460,7 +460,7 @@ func main() {
 
 	// D-Bus Notifications (Linux only)
 	if config.EnableNotifications {
-		notifications, err := NewNotificationService()
+		notifications, err := NewNotificationsProtocol()
 		if err != nil {
 			fmt.Printf("Note: %v\n", err)
 		} else {

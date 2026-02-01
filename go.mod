@@ -8,6 +8,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/go-music/mpris v0.0.0
+	github.com/go-music/notifications v0.0.0
 	github.com/godbus/dbus/v5 v5.2.2
 )
 
@@ -32,3 +33,5 @@ require (
 )
 
 replace github.com/go-music/mpris => /home/jeremy/go-music-libs/mpris
+
+replace github.com/go-music/notifications => /home/jeremy/go-music-libs/notifications
