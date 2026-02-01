@@ -1,8 +1,24 @@
 # HeosTUI
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go)](https://go.dev/)
+[![Platform](https://img.shields.io/badge/platform-Linux-blue.svg)](https://www.linux.org/)
+
 A terminal-based audio controller for HEOS-enabled devices (Denon, Marantz receivers).
 
-Control music playback on your HEOS device through a keyboard-driven interface.
+Control music playback on your HEOS device through a keyboard-driven TUI interface with MPRIS integration for desktop environments.
+
+## Table of Contents
+
+- [Features](#features)
+- [Compatibility](#compatibility)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Controls](#controls)
+- [MPRIS Integration](#mpris-integration)
+- [Architecture](#architecture)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
@@ -26,24 +42,32 @@ Other HEOS music services should work but have not been tested yet.
 
 ## Installation
 
-The binary has been installed to `~/bin/heostui`
-
-To run it:
+### From Source
 
 ```bash
-~/bin/heostui
+# Clone the repository
+git clone https://github.com/stashluk/heostui.git
+cd heostui
+
+# Build
+go build -o heostui
+
+# Install (optional)
+sudo cp heostui /usr/local/bin/
+# Or to user bin
+mkdir -p ~/bin
+cp heostui ~/bin/
+export PATH="$HOME/bin:$PATH"  # Add to ~/.bashrc or ~/.zshrc
 ```
 
-Or add `~/bin` to your PATH by adding this to your `~/.bashrc` or `~/.zshrc`:
+### Quick Start
 
 ```bash
-export PATH="$HOME/bin:$PATH"
-```
+# Auto-discover your HEOS device
+heostui --discover
 
-Then you can run it simply with:
-
-```bash
-heostui
+# Or specify IP address directly
+heostui -ip 192.168.1.100
 ```
 
 ## Usage
@@ -167,35 +191,67 @@ dbus-send --session --dest=org.mpris.MediaPlayer2.heostui /org/mpris/MediaPlayer
 
 ## Requirements
 
-- HEOS-enabled device (Denon, Marantz, or other HEOS-compatible device) on the same network
-- A music service configured on your HEOS device
-- Go 1.22 or later (only for building from source)
+- **HEOS-enabled device** (Denon, Marantz, or other HEOS-compatible device) on the same network
+- **Music service** configured on your HEOS device (Pandora, Spotify, etc.)
+- **Go 1.22+** (for building from source)
+- **Linux** (MPRIS support requires D-Bus)
 
-## Building from Source
+## Architecture
 
-If you want to modify the code or build from source:
+HeosTUI uses a modular architecture with clear separation of concerns:
 
-```bash
-cd ~/anthropic/heostui
-go build -o heostui
+### Core Components
 
-# If heostui is running, quit it first (press 'q')
-cp heostui ~/bin/
+- **`main.go`** - TUI interface and application logic using Bubble Tea
+- **`heos.go`** - HEOS CLI protocol client (TCP connection to port 1255)
+- **`mpris.go`** - MPRIS D-Bus interface for desktop integration
+- **`service.go`** - Service abstraction layer for pluggable music services
+- **`pandora.go`** - Pandora-specific features (thumbs up/down)
+
+### Service Layer
+
+The service abstraction allows different music services to have different capabilities:
+
+```go
+type Service interface {
+    Name() string
+    SupportsFeature(feature ServiceFeature) bool
+    ThumbsUp(heos *HeosClient) error
+    ThumbsDown(heos *HeosClient) error
+}
 ```
 
-## Project Structure
+This makes it easy to add support for other services (Spotify, TuneIn, etc.) with their specific features.
 
-- `main.go` - TUI interface and application logic
-- `heos.go` - HEOS API client library
-- `mpris.go` - MPRIS D-Bus interface implementation
-- `go.mod` - Go module dependencies
-- `test-mpris.sh` - MPRIS testing script
+### HEOS Protocol
+
+HeosTUI communicates with HEOS devices using the HEOS CLI protocol over TCP:
+- Commands: `heos://player/play_next?pid=<player_id>`
+- Responses: JSON with command status and payload
+- Connection: TCP socket to `<device_ip>:1255`
 
 ## Dependencies
 
 - [Bubble Tea](https://github.com/charmbracelet/bubbletea) - TUI framework (MIT)
 - [Lip Gloss](https://github.com/charmbracelet/lipgloss) - Terminal styling (MIT)
 - [godbus](https://github.com/godbus/dbus) - D-Bus library for MPRIS (BSD-2-Clause)
+
+## Contributing
+
+Contributions are welcome! Here are some ways you can help:
+
+- **Test with other services** - Try HeosTUI with Spotify, TuneIn, Amazon Music, etc. and report compatibility
+- **Add service implementations** - Create service files for other music services (see `pandora.go` as example)
+- **Report bugs** - Open issues for any problems you encounter
+- **Improve documentation** - Help make the README and code comments clearer
+- **Add features** - Browse/search functionality, playlist support, favorites, etc.
+
+### Adding a New Service
+
+1. Create a new file `yourservice.go`
+2. Implement the `Service` interface
+3. Update `DetectService()` in `service.go` to recognize your service
+4. Test and submit a PR
 
 ## License
 
