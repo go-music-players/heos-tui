@@ -69,41 +69,97 @@ Other HEOS music services should work but have not been tested yet.
 
 ## Installation
 
-### From Source
+### Quick Install (Recommended) - Cross-Platform
 
+**Interactive installer (Linux, macOS, Windows):**
 ```bash
-# Clone the repository
 git clone https://github.com/stashluk/heostui.git
 cd heostui
-
-# Build
-go build -o heostui
-
-# Install (optional)
-# Linux / macOS:
-sudo cp heostui /usr/local/bin/
-# Or to user bin
-mkdir -p ~/bin
-cp heostui ~/bin/
-export PATH="$HOME/bin:$PATH"  # Add to ~/.bashrc or ~/.zshrc
-
-# Windows:
-# Copy heostui.exe to a directory in your PATH
+go run cmd/installer/main.go
 ```
 
-### Platform-Specific Builds
+The installer will:
+- ✅ Build the binary for your platform
+- ✅ Install to your choice of directory
+- ✅ Configure HEOS device (IP or auto-discovery)
+- ✅ Optionally install systemd service for auto-start (Linux)
+- ✅ Set up notifications (Linux)
+- ✅ Verify PATH configuration
+
+**Non-interactive installation:**
+```bash
+# Quick install with defaults
+go run cmd/installer/main.go -y
+
+# Install to specific directory
+go run cmd/installer/main.go --dir ~/.local/bin -y
+
+# Install with systemd service (Linux)
+go run cmd/installer/main.go --systemd --ip 192.168.1.100 --notifications
+```
+
+### Using Make
+
+**User installation (recommended):**
+```bash
+make install-user
+```
+Installs to `~/.local/bin` (no sudo required)
+
+**System-wide installation:**
+```bash
+make install
+```
+Installs to `/usr/local/bin` (requires sudo)
+
+**With systemd service:**
+```bash
+# Auto-discovery
+make install-systemd
+
+# Specific IP
+make install-systemd HEOS_IP=192.168.1.100
+```
+
+**Uninstall:**
+```bash
+make uninstall-user        # Remove from ~/.local/bin
+make uninstall-systemd     # Remove systemd service
+```
+
+### Manual Installation
+
+**Build from source:**
+```bash
+git clone https://github.com/stashluk/heostui.git
+cd heostui
+go build -o heostui
+```
+
+**Install manually:**
+```bash
+# System-wide (Linux/macOS)
+sudo cp heostui /usr/local/bin/
+
+# User directory (Linux/macOS)
+mkdir -p ~/.local/bin
+cp heostui ~/.local/bin/
+export PATH="$HOME/.local/bin:$PATH"  # Add to ~/.bashrc or ~/.zshrc
+
+# Windows
+# Copy heostui.exe to a directory in your PATH (e.g., C:\Program Files\heostui)
+```
+
+### Cross-Platform Builds
 
 ```bash
-# Build for Linux
+# Using make
+make build-all
+
+# Or manually
 GOOS=linux GOARCH=amd64 go build -o heostui-linux
-
-# Build for macOS (Intel)
 GOOS=darwin GOARCH=amd64 go build -o heostui-darwin-amd64
-
-# Build for macOS (Apple Silicon)
 GOOS=darwin GOARCH=arm64 go build -o heostui-darwin-arm64
-
-# Build for Windows
 GOOS=windows GOARCH=amd64 go build -o heostui.exe
 ```
 
