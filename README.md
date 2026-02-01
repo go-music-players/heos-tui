@@ -16,6 +16,7 @@ Control music playback on your HEOS device through a keyboard-driven TUI interfa
 - [Installation](#installation)
 - [Usage](#usage)
 - [Daemon Mode](#daemon-mode)
+- [Desktop Notifications](#desktop-notifications-linux)
 - [Controls](#controls)
 - [MPRIS Integration](#mpris-integration)
 - [Architecture](#architecture)
@@ -34,11 +35,13 @@ HeosTUI works on **Linux, macOS, and Windows**.
 | **All Music Services** | ✅ | ✅ | ✅ |
 | **MPRIS Desktop Integration** | ✅ | ❌ | ❌ |
 | **Media Keys** | ✅ | ❌ | ❌ |
+| **Track Change Notifications** | ✅ | ❌ | ❌ |
 | **HTTP API** | ⏳ | ⏳ | ⏳ |
 | **MQTT Bridge** | ⏳ | ⏳ | ⏳ |
 
 **Notes:**
 - **MPRIS** (Media Player Remote Interfacing Specification) is Linux-specific and requires D-Bus
+- **Notifications** use D-Bus org.freedesktop.Notifications (Linux-specific)
 - macOS and Windows get full TUI functionality with keyboard control
 - HTTP API and MQTT support (coming soon) will work on all platforms
 - Future: Native media integration planned for macOS (Now Playing API) and Windows (SMTC)
@@ -52,9 +55,10 @@ HeosTUI works on **Linux, macOS, and Windows**.
 - Full keyboard navigation
 - Display current song, artist, album, and station information
 - Volume control, play/pause, next track
-- **MPRIS D-Bus interface** - Integrates with Cosmic OS panel, GNOME, KDE, and other desktop environments
-- Media key support through MPRIS
-- System tray/panel media controls
+- **MPRIS D-Bus interface** (Linux) - Integrates with Cosmic OS panel, GNOME, KDE, and other desktop environments
+- Media key support through MPRIS (Linux)
+- System tray/panel media controls (Linux)
+- **Desktop notifications** (Linux) - Track change notifications with song/artist/album info
 
 ## Compatibility
 
@@ -147,7 +151,11 @@ heostui -ip 10.0.0.82 -port 1255
   -i, -ip <address>   HEOS device IP address
   -p, -port <port>    HEOS port (default: 1255)
   -player <id>        HEOS player ID (auto-detected if not specified)
-  --daemon            Run as background daemon (MPRIS only, no TUI)
+  --daemon            Run as background daemon (no TUI)
+  --notifications     Enable desktop notifications (Linux only)
+  --mpris             Enable MPRIS D-Bus interface (default: true, Linux only)
+  --api               Enable REST HTTP API (coming soon)
+  --mqtt              Enable MQTT bridge (coming soon)
 ```
 
 ### Examples
@@ -250,6 +258,39 @@ screen -r heostui
 
 # Detach: Ctrl+A, then D
 ```
+
+## Desktop Notifications (Linux)
+
+HeosTUI can show desktop notifications when the track changes. Enable with the `--notifications` flag:
+
+```bash
+# TUI with notifications
+heostui -ip 10.0.0.82 --notifications
+
+# Daemon mode with notifications
+heostui --daemon -ip 10.0.0.82 --notifications
+```
+
+**Notification Content:**
+- Song title as the main heading
+- Artist and album information
+- Replaces previous notification (doesn't clutter notification area)
+- 5-second display timeout
+- Only shows when track actually changes
+
+**Example:**
+```
+┌─────────────────────────────────┐
+│ ♪ Song Title                    │
+│ Artist Name                     │
+│ Album Name                      │
+└─────────────────────────────────┘
+```
+
+**Requirements:**
+- Linux with D-Bus
+- Desktop notification daemon (present in GNOME, KDE, Cosmic, etc.)
+- Not available on macOS or Windows (D-Bus is Linux-specific)
 
 ## Controls
 

@@ -352,7 +352,8 @@ func parseFlags() *Config {
 		fmt.Fprintf(os.Stderr, "  %s -ip 10.0.0.82\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s -ip 10.0.0.82 -player 1227816145\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s --discover\n", os.Args[0])
-		fmt.Fprintf(os.Stderr, "  %s --daemon -ip 10.0.0.82    # Run as background daemon\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "  %s -ip 10.0.0.82 --notifications    # Enable track change notifications\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "  %s --daemon -ip 10.0.0.82           # Run as background daemon\n", os.Args[0])
 	}
 
 	flag.Parse()
@@ -428,8 +429,19 @@ func main() {
 		}
 	}
 
+	// D-Bus Notifications (Linux only)
+	if config.EnableNotifications {
+		notifications, err := NewNotificationService()
+		if err != nil {
+			fmt.Printf("Note: %v\n", err)
+		} else {
+			protocols.Register(notifications)
+			fmt.Println("✓ D-Bus Notifications enabled")
+			hasProtocols = true
+		}
+	}
+
 	// TODO: Register other protocols here
-	// - Notifications
 	// - HTTP API
 	// - MQTT
 
