@@ -2,14 +2,15 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go)](https://go.dev/)
-[![Platform](https://img.shields.io/badge/platform-Linux-blue.svg)](https://www.linux.org/)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)](https://github.com/stashluk/heostui)
 
-A terminal-based audio controller for HEOS-enabled devices (Denon, Marantz receivers).
+A cross-platform terminal-based audio controller for HEOS-enabled devices (Denon, Marantz receivers).
 
-Control music playback on your HEOS device through a keyboard-driven TUI interface with MPRIS integration for desktop environments.
+Control music playback on your HEOS device through a keyboard-driven TUI interface with optional desktop integration (MPRIS on Linux).
 
 ## Table of Contents
 
+- [Platform Support](#platform-support)
 - [Features](#features)
 - [Compatibility](#compatibility)
 - [Installation](#installation)
@@ -20,6 +21,27 @@ Control music playback on your HEOS device through a keyboard-driven TUI interfa
 - [Architecture](#architecture)
 - [Contributing](#contributing)
 - [License](#license)
+
+## Platform Support
+
+HeosTUI works on **Linux, macOS, and Windows**.
+
+| Feature | Linux | macOS | Windows |
+|---------|:-----:|:-----:|:-------:|
+| **TUI Interface** | ✅ | ✅ | ✅ |
+| **HEOS Control** | ✅ | ✅ | ✅ |
+| **Auto-Discovery** | ✅ | ✅ | ✅ |
+| **All Music Services** | ✅ | ✅ | ✅ |
+| **MPRIS Desktop Integration** | ✅ | ❌ | ❌ |
+| **Media Keys** | ✅ | ❌ | ❌ |
+| **HTTP API** | ⏳ | ⏳ | ⏳ |
+| **MQTT Bridge** | ⏳ | ⏳ | ⏳ |
+
+**Notes:**
+- **MPRIS** (Media Player Remote Interfacing Specification) is Linux-specific and requires D-Bus
+- macOS and Windows get full TUI functionality with keyboard control
+- HTTP API and MQTT support (coming soon) will work on all platforms
+- Future: Native media integration planned for macOS (Now Playing API) and Windows (SMTC)
 
 ## Features
 
@@ -54,11 +76,31 @@ cd heostui
 go build -o heostui
 
 # Install (optional)
+# Linux / macOS:
 sudo cp heostui /usr/local/bin/
 # Or to user bin
 mkdir -p ~/bin
 cp heostui ~/bin/
 export PATH="$HOME/bin:$PATH"  # Add to ~/.bashrc or ~/.zshrc
+
+# Windows:
+# Copy heostui.exe to a directory in your PATH
+```
+
+### Platform-Specific Builds
+
+```bash
+# Build for Linux
+GOOS=linux GOARCH=amd64 go build -o heostui-linux
+
+# Build for macOS (Intel)
+GOOS=darwin GOARCH=amd64 go build -o heostui-darwin-amd64
+
+# Build for macOS (Apple Silicon)
+GOOS=darwin GOARCH=arm64 go build -o heostui-darwin-arm64
+
+# Build for Windows
+GOOS=windows GOARCH=amd64 go build -o heostui.exe
 ```
 
 ### Quick Start
@@ -233,9 +275,9 @@ The interface refreshes automatically every 5 seconds to show the current song.
 
 HeosTUI is service-agnostic - it works with any music service supported by HEOS. Simply start playing music on your HEOS device (via the HEOS app or directly), then launch HeosTUI to control it.
 
-### MPRIS Integration
+### MPRIS Integration (Linux Only)
 
-HeosTUI implements the MPRIS (Media Player Remote Interfacing Specification) D-Bus interface, which allows it to integrate with desktop environments like:
+HeosTUI implements the MPRIS (Media Player Remote Interfacing Specification) D-Bus interface on Linux, which allows it to integrate with desktop environments like:
 
 - **Cosmic OS** - Media controls in the system panel
 - **GNOME** - Media controls in the top bar and notification area
@@ -243,7 +285,9 @@ HeosTUI implements the MPRIS (Media Player Remote Interfacing Specification) D-B
 - **i3/Sway** - Via status bar modules like i3status-rust, waybar
 - **Media keys** - Keyboard play/pause/next keys work automatically
 
-When you start heostui, it automatically registers as `org.mpris.MediaPlayer2.heostui` on the D-Bus session bus. Your desktop environment will detect it and show media controls.
+When you start heostui on Linux, it automatically registers as `org.mpris.MediaPlayer2.heostui` on the D-Bus session bus. Your desktop environment will detect it and show media controls.
+
+**Note:** On macOS and Windows, MPRIS is not available (D-Bus is Linux-specific). The TUI works perfectly on all platforms, and network control protocols (HTTP API, MQTT) will work cross-platform when implemented.
 
 #### Testing MPRIS
 
@@ -273,7 +317,8 @@ dbus-send --session --dest=org.mpris.MediaPlayer2.heostui /org/mpris/MediaPlayer
 - **HEOS-enabled device** (Denon, Marantz, or other HEOS-compatible device) on the same network
 - **Music service** configured on your HEOS device (Pandora, Spotify, etc.)
 - **Go 1.22+** (for building from source)
-- **Linux** (MPRIS support requires D-Bus)
+- **Operating System**: Linux, macOS, or Windows
+  - MPRIS desktop integration requires Linux with D-Bus
 
 ## Architecture
 

@@ -410,19 +410,20 @@ func main() {
 	// Register enabled protocols
 	var hasProtocols bool
 
-	// MPRIS (enabled by default)
+	// MPRIS (enabled by default on Linux)
 	if config.EnableMPRIS {
 		mpris, err := NewMPRISServer(heos)
 		if err != nil {
+			// MPRIS not available (non-Linux platforms or D-Bus issues)
+			fmt.Printf("Note: %v\n", err)
 			if config.DaemonMode {
-				fmt.Printf("Error: Failed to create MPRIS server: %v\n", err)
-				fmt.Println("Daemon mode requires at least one protocol")
-				os.Exit(1)
+				fmt.Println("Tip: Enable --api or --mqtt for daemon mode on this platform")
+			} else {
+				fmt.Println("TUI mode will work normally")
 			}
-			fmt.Printf("Warning: Failed to create MPRIS server: %v\n", err)
 		} else {
 			protocols.Register(mpris)
-			fmt.Println("MPRIS D-Bus interface registered")
+			fmt.Println("✓ MPRIS D-Bus interface registered")
 			hasProtocols = true
 		}
 	}
