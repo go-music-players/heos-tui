@@ -34,6 +34,7 @@ type updateMsg struct {
 type model struct {
 	heos        *HeosClient
 	mpris       *MPRISServer
+	service     Service
 	nowPlaying  *NowPlayingMedia
 	playState   string
 	lastUpdate  time.Time
@@ -46,6 +47,7 @@ func initialModel(heos *HeosClient, mpris *MPRISServer) model {
 	return model{
 		heos:       heos,
 		mpris:      mpris,
+		service:    NewGenericService("Unknown"),
 		statusMsg:  "Connecting to HEOS...",
 		nowPlaying: nil,
 		playState:  "unknown",
@@ -99,6 +101,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.lastUpdate = time.Now()
 			m.err = nil
 			m.statusMsg = ""
+
+			// Detect and update service based on now playing media
+			if msg.media != nil {
+				newService := DetectService(msg.media)
+				if newService.Name() != m.service.Name() {
+					m.service = newService
+					m.statusMsg = fmt.Sprintf("Service: %s", m.service.Name())
+				}
+			}
 
 			// Update MPRIS
 			if m.mpris != nil {
@@ -154,12 +165,20 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		cmd = updateInfo(m.heos)
 
 	case "+", "=":
-		err = m.heos.ThumbsUp()
-		m.statusMsg = "Thumbs up!"
+		if m.service.SupportsFeature(FeatureThumbsUp) {
+			err = m.service.ThumbsUp(m.heos)
+			m.statusMsg = "Thumbs up!"
+		} else {
+			m.statusMsg = fmt.Sprintf("Thumbs up not supported by %s", m.service.Name())
+		}
 
 	case "-":
-		err = m.heos.ThumbsDown()
-		m.statusMsg = "Thumbs down!"
+		if m.service.SupportsFeature(FeatureThumbsDown) {
+			err = m.service.ThumbsDown(m.heos)
+			m.statusMsg = "Thumbs down!"
+		} else {
+			m.statusMsg = fmt.Sprintf("Thumbs down not supported by %s", m.service.Name())
+		}
 
 	case "up", "k":
 		err = m.heos.VolumeUp()
@@ -206,11 +225,12 @@ func (m model) View() string {
 			BorderForeground(lipgloss.Color("#874BFD"))
 
 		info := fmt.Sprintf(
-			"Song:    %s\nArtist:  %s\nAlbum:   %s\nStation: %s\n\nState:   %s",
+			"Song:    %s\nArtist:  %s\nAlbum:   %s\nStation: %s\n\nService: %s\nState:   %s",
 			m.nowPlaying.Song,
 			m.nowPlaying.Artist,
 			m.nowPlaying.Album,
 			m.nowPlaying.Station,
+			m.service.Name(),
 			strings.ToUpper(m.playState),
 		)
 

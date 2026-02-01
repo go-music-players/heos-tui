@@ -136,20 +136,6 @@ func (h *HeosClient) Previous() error {
 	return err
 }
 
-// ThumbsUp gives a thumbs up to the current song
-func (h *HeosClient) ThumbsUp() error {
-	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=11", h.playerID)
-	_, err := h.sendCommand(cmd)
-	return err
-}
-
-// ThumbsDown gives a thumbs down to the current song
-func (h *HeosClient) ThumbsDown() error {
-	cmd := fmt.Sprintf("heos://player/play_preset_station?pid=%s&preset=12", h.playerID)
-	_, err := h.sendCommand(cmd)
-	return err
-}
-
 // VolumeUp increases volume by 5%
 func (h *HeosClient) VolumeUp() error {
 	cmd := fmt.Sprintf("heos://player/volume_up?pid=%s&step=5", h.playerID)
