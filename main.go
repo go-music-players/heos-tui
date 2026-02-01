@@ -442,7 +442,7 @@ func main() {
 
 	// MPRIS (enabled by default on Linux)
 	if config.EnableMPRIS {
-		mpris, err := NewMPRISServer(musicBackend)
+		mpris, err := NewMPRISProtocol(musicBackend)
 		if err != nil {
 			// MPRIS not available (non-Linux platforms or D-Bus issues)
 			fmt.Printf("Note: %v\n", err)

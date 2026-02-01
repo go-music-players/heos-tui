@@ -7,6 +7,7 @@ toolchain go1.24.12
 require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/go-music/mpris v0.0.0
 	github.com/godbus/dbus/v5 v5.2.2
 )
 
@@ -29,3 +30,5 @@ require (
 	golang.org/x/sys v0.36.0 // indirect
 	golang.org/x/text v0.3.8 // indirect
 )
+
+replace github.com/go-music/mpris => /home/jeremy/go-music-libs/mpris
